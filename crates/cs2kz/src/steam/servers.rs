@@ -1,11 +1,11 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::env;
 use std::error::Error;
 use std::sync::{LazyLock, RwLock};
 use std::time::Duration;
 
 use a2s::A2SClient;
-use futures_util::{StreamExt as _, TryFutureExt as _};
+use futures_util::{StreamExt as _, TryFutureExt as _, TryStreamExt as _};
 use tokio::task::JoinSet;
 use tokio::time::interval;
 use tokio_util::sync::CancellationToken;
@@ -65,8 +65,14 @@ pub async fn periodically_query_servers(cx: Context, cancellation_token: Cancell
         .await
         .is_some()
     {
+        cx.purge_disconnected_servers();
+
+        let mut server_ids = HashSet::new();
+        cx.with_connected_servers(|info| _ = server_ids.insert(info.id));
+
         let mut addrs = sqlx::query!("SELECT id `id: ServerId`, host, port FROM Servers")
-            .fetch(cx.database().as_ref());
+            .fetch(cx.database().as_ref())
+            .try_filter(|record| std::future::ready(server_ids.contains(&record.id)));
 
         let mut tasks = JoinSet::new();
 
