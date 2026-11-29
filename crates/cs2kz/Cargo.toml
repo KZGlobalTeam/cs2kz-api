@@ -50,10 +50,6 @@ sqlx.workspace = true
 path = "../steam-id"
 features = ["serde"]
 
-[dependencies.a2s]
-version = "0.6.1"
-features = ["async"]
-
 [dependencies.tokio]
 workspace = true
 features = ["process"]

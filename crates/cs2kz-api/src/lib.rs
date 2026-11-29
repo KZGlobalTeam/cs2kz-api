@@ -199,7 +199,7 @@ pub fn run(config: Config) -> Result<(), Error> {
                 }
             });
 
-            cx.spawn("a2s-queries", |cancellation_token| {
+            cx.spawn("geo-queries", |cancellation_token| {
                 cs2kz::steam::servers::periodically_query_servers(cx.clone(), cancellation_token)
             });
 

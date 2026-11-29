@@ -1,7 +1,9 @@
-use std::sync::Arc;
+use std::collections::HashMap;
+use std::sync::{Arc, PoisonError, RwLock};
 use std::time::Duration;
 use std::{fmt, io};
 
+use tokio::sync::watch;
 use tokio::task;
 use tokio_util::sync::CancellationToken;
 use tokio_util::task::TaskTracker;
@@ -15,6 +17,7 @@ use crate::database::{
     EstablishDatabaseConnectionError,
 };
 use crate::points;
+use crate::servers::{ConnectedServerInfo, ServerId};
 
 mod inner {
     use super::*;
@@ -25,6 +28,8 @@ mod inner {
         pub(super) database: Database,
         pub(super) shutdown_token: CancellationToken,
         pub(super) tasks: TaskTracker,
+        pub(super) connected_servers:
+            RwLock<HashMap<ServerId, watch::Receiver<ConnectedServerInfo>>>,
         pub(super) points_calculator: Option<points::calculator::PointsCalculatorHandle>,
         pub(super) points_daemon: points::daemon::PointsDaemonHandle,
         pub(super) s3_client: Option<aws_sdk_s3::Client>,
@@ -72,6 +77,9 @@ impl Context {
         database::MIGRATIONS.run(database.as_ref()).await?;
 
         let tasks = TaskTracker::new();
+
+        let connected_servers = Default::default();
+
         let points_calculator = points::calculator::PointsCalculator::new(&config)
             .await?
             .map(|calc| {
@@ -112,6 +120,7 @@ impl Context {
             database,
             shutdown_token,
             tasks,
+            connected_servers,
             points_calculator,
             points_daemon,
             s3_client,
@@ -124,6 +133,50 @@ impl Context {
 
     pub(crate) fn database(&self) -> &Database {
         &self.0.database
+    }
+
+    pub fn register_server_connection(
+        &self,
+        server_id: ServerId,
+        info: ConnectedServerInfo,
+    ) -> watch::Sender<ConnectedServerInfo> {
+        let (tx, rx) = watch::channel(info);
+        self.0
+            .connected_servers
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(server_id, rx);
+        tx
+    }
+
+    pub(crate) fn purge_disconnected_servers(&self) {
+        self.0
+            .connected_servers
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .retain(|_, rx| !rx.is_closed());
+    }
+
+    pub fn with_connected_server<R>(
+        &self,
+        server_id: ServerId,
+        f: impl FnOnce(&ConnectedServerInfo) -> R,
+    ) -> Option<R> {
+        self.0
+            .connected_servers
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&server_id)
+            .map(|rx| f(&rx.borrow()))
+    }
+
+    pub fn with_connected_servers(&self, mut f: impl FnMut(&ConnectedServerInfo)) {
+        self.0
+            .connected_servers
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .values()
+            .for_each(|rx| f(&rx.borrow()))
     }
 
     pub fn points_calculator(&self) -> Option<&points::calculator::PointsCalculatorHandle> {
