@@ -328,10 +328,13 @@ pub async fn get_by_name(
     cx: &Context,
     player_name: &str,
 ) -> Result<Option<Player>, GetPlayersError> {
-    self::macros::select!("WHERE p.name LIKE ?", format!("%{player_name}%"))
-        .fetch_optional(cx.database().as_ref())
-        .await
-        .map_err(GetPlayersError::from)
+    self::macros::select!(
+        "WHERE p.id = (SELECT id FROM Players WHERE name LIKE ? LIMIT 1)",
+        format!("%{player_name}%")
+    )
+    .fetch_optional(cx.database().as_ref())
+    .await
+    .map_err(GetPlayersError::from)
 }
 
 #[tracing::instrument(skip(cx), err(level = "debug"))]
