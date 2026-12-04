@@ -1,0 +1,24 @@
+{
+  "db_name": "MySQL",
+  "query": "SELECT id AS `id: PlayerId`\n         FROM Players\n         WHERE\n           name = ?\n           OR (\n             NOT EXISTS (\n               SELECT 1\n               FROM Players\n               WHERE name = ?\n             )\n             AND name LIKE ?\n           )\n         LIMIT ?",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id: PlayerId",
+        "type_info": {
+          "type": "LongLong",
+          "flags": "NOT_NULL | PRIMARY_KEY | UNSIGNED | NO_DEFAULT_VALUE",
+          "max_size": 20
+        }
+      }
+    ],
+    "parameters": {
+      "Right": 4
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "3560b41e61b15a7c6b78e68f7c89ac4f062aeb5d0b3b047e63846c473f09717b"
+}

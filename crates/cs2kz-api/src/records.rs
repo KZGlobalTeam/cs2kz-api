@@ -152,13 +152,15 @@ async fn get_records(
         offset,
     }): Query<GetRecordsQuery>,
 ) -> Result<Json<Paginated<Vec<Record>>>, ErrorResponse> {
-    let player_id = match player {
-        None => None,
-        Some(PlayerIdentifier::Id(id)) => Some(id),
+    let player_ids = match player {
+        None => Vec::new(),
+        Some(PlayerIdentifier::Id(id)) => vec![id],
         Some(PlayerIdentifier::Name(ref name)) => {
-            match cs2kz::players::get_by_name(&cx, name).await {
-                Ok(Some(player)) => Some(player.id),
-                Ok(None) => return Ok(Json(Paginated::new(0, Vec::new()))),
+            match cs2kz::players::get_ids_by_name(&cx, name, 10).await {
+                Ok(ids) if ids.is_empty() => {
+                    return Ok(Json(Paginated::new(0, Vec::new())));
+                },
+                Ok(ids) => ids,
                 Err(error) => return Err(ErrorResponse::internal_server_error(error)),
             }
         },
@@ -214,7 +216,7 @@ async fn get_records(
     let params = cs2kz::records::GetRecordsParams {
         top,
         ranked,
-        player_id,
+        player_ids,
         server_id,
         map_id,
         course_id,

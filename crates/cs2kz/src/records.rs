@@ -108,8 +108,8 @@ pub struct GetRecordsParams {
     /// Only include records set on ranked filters.
     pub ranked: bool,
 
-    /// Only include records set by this player.
-    pub player_id: Option<PlayerId>,
+    /// Only include records set by these players.
+    pub player_ids: Vec<PlayerId>,
 
     /// Only include records set on this server.
     pub server_id: Option<ServerId>,
@@ -974,9 +974,11 @@ fn filter_records(
     query.with_filter(|mut query| {
         query.filter(" m.state != -1 ");
 
-        if let Some(player_id) = params.player_id {
-            query.filter(format_args!("{player_id_ref} = "));
-            query.push_bind(player_id);
+        if !params.player_ids.is_empty() {
+            query.filter(format_args!("{player_id_ref} IN "));
+            query.push_tuples(&params.player_ids, |mut query, &player_id| {
+                query.push_bind(player_id);
+            });
         }
 
         if let Some(server_id) = params.server_id {

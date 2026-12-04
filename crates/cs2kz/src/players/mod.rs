@@ -329,10 +329,52 @@ pub async fn get_by_name(
     player_name: &str,
 ) -> Result<Option<Player>, GetPlayersError> {
     self::macros::select!(
-        "WHERE p.id = (SELECT id FROM Players WHERE name LIKE ? LIMIT 1)",
-        format!("%{player_name}%")
+        "WHERE
+           p.name = ?
+           OR (
+             NOT EXISTS (
+               SELECT 1
+               FROM Players
+               WHERE name = ?
+             )
+             AND p.name LIKE ?
+           )
+         LIMIT 1",
+        player_name,
+        player_name,
+        format!("%{player_name}%"),
     )
     .fetch_optional(cx.database().as_ref())
+    .await
+    .map_err(GetPlayersError::from)
+}
+
+#[tracing::instrument(skip(cx), err(level = "debug"))]
+pub async fn get_ids_by_name(
+    cx: &Context,
+    player_name: &str,
+    limit: u64,
+) -> Result<Vec<PlayerId>, GetPlayersError> {
+    sqlx::query_scalar!(
+        "SELECT id AS `id: PlayerId`
+         FROM Players
+         WHERE
+           name = ?
+           OR (
+             NOT EXISTS (
+               SELECT 1
+               FROM Players
+               WHERE name = ?
+             )
+             AND name LIKE ?
+           )
+         LIMIT ?",
+        player_name,
+        player_name,
+        format!("%{player_name}%"),
+        limit,
+    )
+    .fetch_all(cx.database().as_ref())
     .await
     .map_err(GetPlayersError::from)
 }
