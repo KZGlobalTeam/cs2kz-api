@@ -452,7 +452,7 @@ where
             let overall = cs2kz::records::get(cx, GetRecordsParams {
                 top: true,
                 ranked: false,
-                player_id: None,
+                player_ids: Vec::new(),
                 server_id: None,
                 map_id: None,
                 course_id: Some(course_info.id),
@@ -469,7 +469,7 @@ where
             let pro = cs2kz::records::get(cx, GetRecordsParams {
                 top: true,
                 ranked: false,
-                player_id: None,
+                player_ids: Vec::new(),
                 server_id: None,
                 map_id: None,
                 course_id: Some(course_info.id),
@@ -574,7 +574,7 @@ where
                     cs2kz::records::get(cx, GetRecordsParams {
                         top: true,
                         ranked: false,
-                        player_id: Some(id),
+                        player_ids: vec![id],
                         server_id: None,
                         map_id: Some(map_info.id),
                         course_id: Some(course_info.id),
@@ -599,7 +599,7 @@ where
                     cs2kz::records::get(cx, GetRecordsParams {
                         top: true,
                         ranked: false,
-                        player_id: Some(id),
+                        player_ids: vec![id],
                         server_id: None,
                         map_id: Some(map_info.id),
                         course_id: Some(course_info.id),
@@ -677,7 +677,7 @@ where
             let overall = cs2kz::records::get(cx, GetRecordsParams {
                 top: true,
                 ranked: false,
-                player_id: None,
+                player_ids: Vec::new(),
                 server_id: None,
                 map_id: Some(map_info.id),
                 course_id: Some(course_info.id),
@@ -697,7 +697,7 @@ where
             let pro = cs2kz::records::get(cx, GetRecordsParams {
                 top: true,
                 ranked: false,
-                player_id: None,
+                player_ids: Vec::new(),
                 server_id: None,
                 map_id: Some(map_info.id),
                 course_id: Some(course_info.id),

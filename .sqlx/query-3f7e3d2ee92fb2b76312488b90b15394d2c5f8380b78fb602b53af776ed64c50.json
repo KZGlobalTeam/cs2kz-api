@@ -1,6 +1,6 @@
 {
   "db_name": "MySQL",
-  "query": "SELECT\n                   p.id AS `id!: PlayerId`,\n                   p.name AS `name!: String`,\n                   p.prime_verified AS `prime_verified!: bool`,\n                   p.vnl_rating AS `vnl_rating!: f64`,\n                   (\n                     SELECT COUNT(*) + 1\n                     FROM Players AS wp\n                     WHERE wp.vnl_rating > p.vnl_rating\n                     OR (\n                       wp.vnl_rating = p.vnl_rating\n                       AND wp.first_joined_at < p.first_joined_at\n                     )\n                   ) AS `vnl_rank!: u64`,\n                   p.ckz_rating AS `ckz_rating!: f64`,\n                   (\n                     SELECT COUNT(*) + 1\n                     FROM Players AS wp\n                     WHERE wp.ckz_rating > p.ckz_rating\n                     OR (\n                       wp.ckz_rating = p.ckz_rating\n                       AND wp.first_joined_at < p.first_joined_at\n                     )\n                   ) AS `ckz_rank!: u64`,\n                   EXISTS (\n                     SELECT 1\n                     FROM Bans AS b\n                     LEFT JOIN Unbans AS ub ON ub.ban_id = b.id\n                     WHERE b.player_id = p.id\n                     AND b.expires_at > NOW()\n                     AND ub.ban_id IS NULL\n                   ) AS `is_banned: bool`,\n                   p.first_joined_at AS `first_joined_at!: Timestamp`,\n                   p.last_joined_at AS `last_joined_at!: Timestamp`\n                 FROM Players AS p WHERE p.id = (SELECT id FROM Players WHERE name LIKE ? LIMIT 1)",
+  "query": "SELECT\n                   p.id AS `id!: PlayerId`,\n                   p.name AS `name!: String`,\n                   p.prime_verified AS `prime_verified!: bool`,\n                   p.vnl_rating AS `vnl_rating!: f64`,\n                   (\n                     SELECT COUNT(*) + 1\n                     FROM Players AS wp\n                     WHERE wp.vnl_rating > p.vnl_rating\n                     OR (\n                       wp.vnl_rating = p.vnl_rating\n                       AND wp.first_joined_at < p.first_joined_at\n                     )\n                   ) AS `vnl_rank!: u64`,\n                   p.ckz_rating AS `ckz_rating!: f64`,\n                   (\n                     SELECT COUNT(*) + 1\n                     FROM Players AS wp\n                     WHERE wp.ckz_rating > p.ckz_rating\n                     OR (\n                       wp.ckz_rating = p.ckz_rating\n                       AND wp.first_joined_at < p.first_joined_at\n                     )\n                   ) AS `ckz_rank!: u64`,\n                   EXISTS (\n                     SELECT 1\n                     FROM Bans AS b\n                     LEFT JOIN Unbans AS ub ON ub.ban_id = b.id\n                     WHERE b.player_id = p.id\n                     AND b.expires_at > NOW()\n                     AND ub.ban_id IS NULL\n                   ) AS `is_banned: bool`,\n                   p.first_joined_at AS `first_joined_at!: Timestamp`,\n                   p.last_joined_at AS `last_joined_at!: Timestamp`\n                 FROM Players AS p WHERE\n           p.name = ?\n           OR (\n             NOT EXISTS (\n               SELECT 1\n               FROM Players\n               WHERE name = ?\n             )\n             AND p.name LIKE ?\n           )\n         LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -95,7 +95,7 @@
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 3
     },
     "nullable": [
       false,
@@ -110,5 +110,5 @@
       false
     ]
   },
-  "hash": "ab8c236a722e759a50bf846aff27da7be168d2bb06cdc02649a4f736435b095a"
+  "hash": "3f7e3d2ee92fb2b76312488b90b15394d2c5f8380b78fb602b53af776ed64c50"
 }
