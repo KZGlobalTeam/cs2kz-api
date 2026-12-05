@@ -47,6 +47,16 @@ pub struct Hello {
 
     /// Players currently on the server.
     pub players: HashMap<PlayerId, PlayerInfo>,
+
+    /// The maximum number of players that can join the server.
+    #[serde(default = "Hello::default_max_players")] // backwards compat
+    pub max_players: u8,
+}
+
+impl Hello {
+    fn default_max_players() -> u8 {
+        64
+    }
 }
 
 /// The API's response to a [`Hello`] message.

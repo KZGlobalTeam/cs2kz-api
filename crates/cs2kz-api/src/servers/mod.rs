@@ -106,10 +106,10 @@ pub struct Server {
     #[schema(value_type = crate::openapi::shims::Timestamp)]
     approved_at: Timestamp,
 
-    /// A2S query information about the server.
+    /// Connection information about the server.
     ///
     /// If this is not available, the server is either offline or came online very recently.
-    a2s_info: Option<A2SInfo>,
+    connection_info: Option<ConnectionInfo>,
 
     /// Geographical information about the server.
     ///
@@ -118,11 +118,11 @@ pub struct Server {
 }
 
 #[derive(Debug, serde::Serialize, utoipa::ToSchema)]
-pub struct A2SInfo {
+pub struct ConnectionInfo {
     /// The map the server is currently hosting.
     current_map: String,
 
-    /// Extra information about the current map, if the API knows about it.
+    /// More information about the current map, if it is global.
     current_map_info: Option<ServerMapInfo>,
 
     /// The number of players currently playing on the server.
@@ -130,11 +130,6 @@ pub struct A2SInfo {
 
     /// The maximum number of players that can join the server.
     max_players: u8,
-
-    /// When this information was last updated.
-    #[serde(rename = "_updated_at")]
-    #[schema(value_type = crate::openapi::shims::Timestamp)]
-    updated_at: Timestamp,
 }
 
 #[derive(Debug, serde::Serialize, utoipa::ToSchema)]
@@ -287,7 +282,7 @@ async fn get_servers(
     };
 
     let servers = cs2kz::servers::get(&cx, params)
-        .map_ok(Paginated::map_into)
+        .map_ok(|paginated| paginated.map(|server| Server::new(&cx, server)))
         .and_then(Paginated::collect)
         .map_err(|err| ErrorResponse::internal_server_error(err))
         .await?;
@@ -322,7 +317,7 @@ async fn get_server(
     .map_err(|err| ErrorResponse::internal_server_error(err))?
     .ok_or_else(ErrorResponse::not_found)?;
 
-    Ok(Json(server.into()))
+    Ok(Json(Server::new(&cx, server)))
 }
 
 /// Updates a server's metadata.
@@ -445,29 +440,23 @@ async fn delete_server_access_key(
     }
 }
 
-impl From<cs2kz::servers::Server> for Server {
-    fn from(server: cs2kz::servers::Server) -> Self {
-        let (a2s_info, geo_info) = cs2kz::steam::servers::with_info(server.id, |info| {
-            let a2s_info = A2SInfo {
-                current_map: info.a2s.map.clone(),
-                current_map_info: info.map_info.as_ref().map(|info| ServerMapInfo {
-                    workshop_id: info.workshop_id,
-                    global_state: info.state,
-                }),
-                num_players: info.a2s.players,
-                max_players: info.a2s.max_players,
-                updated_at: info.updated_at,
-            };
+impl Server {
+    fn new(cx: &Context, server: cs2kz::servers::Server) -> Self {
+        let connection_info = cx.with_connected_server(server.id, |info| ConnectionInfo {
+            current_map: info.current_map_name.clone(),
+            current_map_info: info.current_map_info.as_ref().map(|info| ServerMapInfo {
+                workshop_id: info.workshop_id,
+                global_state: info.global_state,
+            }),
+            num_players: info.num_players,
+            max_players: info.max_players,
+        });
 
-            let geo_info = info.geo_info.as_ref().map(|geo_info| GeoInfo {
-                country_code: geo_info.country_code.clone(),
-                region: geo_info.region.clone(),
-                updated_at: info.updated_at,
-            });
-
-            (a2s_info, geo_info)
-        })
-        .unzip();
+        let geo_info = cs2kz::steam::servers::with_geo_info(server.id, |info| GeoInfo {
+            country_code: info.country_code.clone(),
+            region: info.region.clone(),
+            updated_at: info.updated_at,
+        });
 
         Server {
             id: server.id,
@@ -476,8 +465,8 @@ impl From<cs2kz::servers::Server> for Server {
             port: server.port,
             owner: UserInfo { id: server.owner.id, name: server.owner.name },
             approved_at: server.approved_at,
-            a2s_info,
-            geo_info: geo_info.flatten(),
+            connection_info,
+            geo_info,
         }
     }
 }

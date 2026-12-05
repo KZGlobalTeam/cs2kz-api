@@ -4,7 +4,9 @@ use futures_util::{Stream, TryStreamExt};
 use sqlx::Row;
 
 use crate::access_keys::AccessKey;
+use crate::maps::MapState;
 use crate::pagination::{Limit, Offset, Paginated};
+use crate::steam::WorkshopId;
 use crate::time::Timestamp;
 use crate::users::{UserId, UserInfo};
 use crate::{Context, database};
@@ -44,6 +46,21 @@ pub struct Server {
 pub struct ServerInfo {
     pub id: ServerId,
     pub name: String,
+}
+
+#[derive(Debug, serde::Serialize)]
+pub struct ConnectedServerInfo {
+    pub id: ServerId,
+    pub current_map_name: String,
+    pub current_map_info: Option<ConnectedServerCurrentMapInfo>,
+    pub num_players: u8,
+    pub max_players: u8,
+}
+
+#[derive(Debug, serde::Serialize)]
+pub struct ConnectedServerCurrentMapInfo {
+    pub workshop_id: WorkshopId,
+    pub global_state: MapState,
 }
 
 #[derive(Debug, Default)]

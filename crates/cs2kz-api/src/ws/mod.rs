@@ -12,8 +12,9 @@ use cs2kz::pagination::{Limit, Offset};
 use cs2kz::players::{NewPlayer, PlayerId, PlayerInfo, PlayerInfoWithIsBanned};
 use cs2kz::plugin::PluginVersionId;
 use cs2kz::records::{GetRecordsParams, NewRecord, SubmittedRecord};
-use cs2kz::servers::ServerId;
+use cs2kz::servers::{ConnectedServerCurrentMapInfo, ConnectedServerInfo, ServerId};
 use futures_util::{Sink, SinkExt, Stream, TryStreamExt};
+use tokio::sync::watch;
 use tokio::time::{MissedTickBehavior, interval, sleep};
 use tokio_util::sync::CancellationToken;
 
@@ -36,6 +37,7 @@ struct State {
     server_id: ServerId,
     plugin_version_id: PluginVersionId,
     players: HashMap<PlayerId, PlayerInfo>,
+    conn_info_tx: watch::Sender<ConnectedServerInfo>,
 }
 
 /// Handles a WebSocket connection from a CS2 server.
@@ -287,12 +289,24 @@ where
 
         conn.send(reply.into()).await.map_err(io::Error::other)?;
 
+        let conn_info_tx = cx.register_server_connection(server_id, ConnectedServerInfo {
+            id: server_id,
+            current_map_name: hello.map,
+            current_map_info: ack.map.as_ref().map(|map| ConnectedServerCurrentMapInfo {
+                workshop_id: map.workshop_id,
+                global_state: map.state,
+            }),
+            num_players: hello.players.len() as u8,
+            max_players: hello.max_players,
+        });
+
         debug!("handshake completed");
 
         break Ok(ControlFlow::Continue(State {
             server_id,
             plugin_version_id: plugin_version.id,
             players: hello.players,
+            conn_info_tx,
         }));
     }
 }
@@ -315,9 +329,22 @@ where
             trace!("server changed map to '{new_map}'");
 
             let map = cs2kz::maps::get_by_name(cx, new_map).try_next().await?;
+            let current_map_info = map.as_ref().map(|map| ConnectedServerCurrentMapInfo {
+                workshop_id: map.workshop_id,
+                global_state: map.state,
+            });
+
             let reply = Message::reply(&message, message::Outgoing::MapInfo(map)).encode()?;
 
-            conn.send(reply).await.map_err(Into::into)
+            conn.send(reply)
+                .await
+                .inspect(|&()| {
+                    state.conn_info_tx.send_modify(|info| {
+                        info.current_map_name = new_map.to_owned();
+                        info.current_map_info = current_map_info;
+                    })
+                })
+                .map_err(Into::into)
         },
 
         P::WantMapInfo { ref map } => {
@@ -339,6 +366,10 @@ where
                 .insert(id, PlayerInfo { id, name: name.clone() })
             {
                 warn!(%player.id, player.name, "double join");
+            } else {
+                state.conn_info_tx.send_modify(|info| {
+                    info.num_players += 1;
+                });
             }
 
             trace!("{name} joined the server");
@@ -372,6 +403,9 @@ where
         P::PlayerLeave { id, ref name, ref preferences } => {
             if let Some(player) = state.players.remove(&id) {
                 trace!("{} ({}) left the server as {}", player.name, player.id, name);
+                state.conn_info_tx.send_modify(|info| {
+                    info.num_players -= 1;
+                });
             } else {
                 warn!(%id, "previously unknown player left the server as {}", name);
             }
@@ -786,6 +820,7 @@ where
 
             conn.send(reply).await.map_err(Into::into)
         },
+
         P::NewReplay { id, ref data } => {
             if cs2kz::replays::claim_upload_key_by_record_id(cx, id).await?
                 && let Some(ref cfg) = cx.config().replay_storage
