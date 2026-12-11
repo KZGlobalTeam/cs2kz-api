@@ -458,15 +458,15 @@ impl Server {
         });
 
         let (a2s_info, geo_info) = cs2kz::steam::servers::with_info(server.id, |info| {
-            let a2s_info = ConnectionInfo {
-                current_map: info.a2s.map.clone(),
+            let a2s_info = info.a2s.as_ref().map(|a2s| ConnectionInfo {
+                current_map: a2s.map.clone(),
                 current_map_info: info.map_info.as_ref().map(|info| ServerMapInfo {
                     workshop_id: info.workshop_id,
                     global_state: info.state,
                 }),
-                num_players: info.a2s.players,
-                max_players: info.a2s.max_players,
-            };
+                num_players: a2s.players,
+                max_players: a2s.max_players,
+            });
 
             let geo_info = info.geo_info.as_ref().map(|geo_info| GeoInfo {
                 country_code: geo_info.country_code.clone(),
@@ -485,7 +485,7 @@ impl Server {
             port: server.port,
             owner: UserInfo { id: server.owner.id, name: server.owner.name },
             approved_at: server.approved_at,
-            a2s_info,
+            a2s_info: a2s_info.flatten(),
             connection_info,
             geo_info: geo_info.flatten(),
         }

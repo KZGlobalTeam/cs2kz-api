@@ -29,7 +29,7 @@ static INFOS: LazyLock<RwLock<HashMap<ServerId, ServerInfo>>> = LazyLock::new(De
 
 #[derive(Debug)]
 pub struct ServerInfo {
-    pub a2s: a2s::info::Info,
+    pub a2s: Option<a2s::info::Info>,
     pub geo_info: Option<GeoInfo>,
     pub map_info: Option<MapInfo>,
     pub updated_at: Timestamp,
@@ -69,6 +69,11 @@ pub async fn periodically_query_servers(cx: Context, cancellation_token: Cancell
 
         let mut server_ids = HashSet::new();
         cx.with_connected_servers(|info| _ = server_ids.insert(info.id));
+
+        INFOS
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .retain(|server_id, _server_info| server_ids.contains(server_id));
 
         let mut addrs = sqlx::query!("SELECT id `id: ServerId`, host, port FROM Servers")
             .fetch(cx.database().as_ref())
@@ -114,48 +119,48 @@ pub async fn periodically_query_servers(cx: Context, cancellation_token: Cancell
         };
 
         while let Some(join_result) = tasks.join_next().await {
-            if let Ok((server_id, host, resolved_host_ip, a2s_info)) = join_result {
-                if let Ok(a2s_info) = a2s_info {
-                    let map_info = maps.get(&a2s_info.map).map(|map| MapInfo {
-                        workshop_id: map.workshop_id,
-                        state: map.state,
-                    });
+            let Ok((server_id, host, resolved_host_ip, a2s_info)) = join_result else {
+                continue;
+            };
 
-                    let geo_info = resolved_host_ip
-                        .inspect_err(|error| error!(%error, "failed to lookup ip for {host:?}"))
+            let map_info = a2s_info.as_ref().ok().and_then(|a2s_info| {
+                maps.get(&a2s_info.map).map(|map| MapInfo {
+                    workshop_id: map.workshop_id,
+                    state: map.state,
+                })
+            });
+
+            let geo_info = resolved_host_ip
+                .inspect_err(|error| error!(%error, "failed to lookup ip for {host:?}"))
+                .ok()
+                .flatten()
+                .and_then(|host| {
+                    MMDB.lookup(host)
+                        .inspect_err(
+                            |error| error!(%error, "failed to lookup geo data for {host:?}"),
+                        )
                         .ok()
-                        .flatten()
-                        .and_then(|host| {
-                            MMDB
-                                .lookup(host)
-                                .inspect_err(
-                                    |error| error!(%error, "failed to lookup geo data for {host:?}"),
-                                )
-                                .ok()
-                        })
-                        .and_then(|lookup_result| {
-                            Some(GeoInfo {
-                                country_code: lookup_result.decode_path(&maxminddb::path!["country", "iso_code"]).unwrap()?,
-                                region: lookup_result.decode_path(&maxminddb::path!["continent", "code"]).unwrap()?,
-                            })
-                        });
+                })
+                .and_then(|lookup_result| {
+                    Some(GeoInfo {
+                        country_code: lookup_result
+                            .decode_path(&maxminddb::path!["country", "iso_code"])
+                            .unwrap()?,
+                        region: lookup_result
+                            .decode_path(&maxminddb::path!["continent", "code"])
+                            .unwrap()?,
+                    })
+                });
 
-                    INFOS
-                        .write()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .insert(server_id, ServerInfo {
-                            a2s: a2s_info,
-                            geo_info,
-                            map_info,
-                            updated_at: Timestamp::now(),
-                        });
-                } else {
-                    INFOS
-                        .write()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .remove(&server_id);
-                }
-            }
+            INFOS
+                .write()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .insert(server_id, ServerInfo {
+                    a2s: a2s_info.ok(),
+                    geo_info,
+                    map_info,
+                    updated_at: Timestamp::now(),
+                });
         }
     }
 }
