@@ -289,7 +289,7 @@ where
 
         conn.send(reply.into()).await.map_err(io::Error::other)?;
 
-        let conn_info_tx = cx.register_server_connection(server_id, ConnectedServerInfo {
+        match cx.try_register_server_connection(server_id, ConnectedServerInfo {
             id: server_id,
             current_map_name: hello.map,
             current_map_info: ack.map.as_ref().map(|map| ConnectedServerCurrentMapInfo {
@@ -298,16 +298,31 @@ where
             }),
             num_players: hello.players.len() as u8,
             max_players: hello.max_players,
-        });
+        }) {
+            Ok(conn_info_tx) => {
+                debug!("handshake completed");
 
-        debug!("handshake completed");
+                break Ok(ControlFlow::Continue(State {
+                    server_id,
+                    plugin_version_id: plugin_version.id,
+                    players: hello.players,
+                    conn_info_tx,
+                }));
+            },
 
-        break Ok(ControlFlow::Continue(State {
-            server_id,
-            plugin_version_id: plugin_version.id,
-            players: hello.players,
-            conn_info_tx,
-        }));
+            Err(already_connected) => {
+                already_connected.with_conn_info(|conn_info| {
+                    warn!(%server_id, ?conn_info, "server attempted to connect multiple times");
+                });
+
+                let reply = Message::error("already connected")
+                    .encode()
+                    .map_err(io::Error::other)?;
+
+                conn.send(reply).await.map_err(io::Error::other)?;
+                break Ok(ControlFlow::Break(()));
+            },
+        }
     }
 }
 

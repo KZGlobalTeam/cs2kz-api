@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::hash_map::{self, HashMap};
 use std::sync::{Arc, PoisonError, RwLock};
 use std::time::Duration;
 use std::{fmt, io};
@@ -50,6 +50,18 @@ pub enum InitializeContextError {
 
     #[display("failed to initialize points calculator: {_0}")]
     InitializePointsCalculator(io::Error),
+}
+
+#[derive(Debug, Display, Error)]
+#[display("server is already connected")]
+pub struct ServerAlreadyConnected {
+    rx: watch::Receiver<ConnectedServerInfo>,
+}
+
+impl ServerAlreadyConnected {
+    pub fn with_conn_info<R>(&self, f: impl FnOnce(&ConnectedServerInfo) -> R) -> R {
+        f(&self.rx.borrow())
+    }
 }
 
 impl Context {
@@ -135,18 +147,27 @@ impl Context {
         &self.0.database
     }
 
-    pub fn register_server_connection(
+    pub fn try_register_server_connection(
         &self,
         server_id: ServerId,
         info: ConnectedServerInfo,
-    ) -> watch::Sender<ConnectedServerInfo> {
-        let (tx, rx) = watch::channel(info);
-        self.0
+    ) -> Result<watch::Sender<ConnectedServerInfo>, ServerAlreadyConnected> {
+        match self
+            .0
             .connected_servers
             .write()
             .unwrap_or_else(PoisonError::into_inner)
-            .insert(server_id, rx);
-        tx
+            .entry(server_id)
+        {
+            hash_map::Entry::Occupied(entry) => {
+                Err(ServerAlreadyConnected { rx: entry.get().clone() })
+            },
+            hash_map::Entry::Vacant(slot) => {
+                let (tx, rx) = watch::channel(info);
+                slot.insert(rx);
+                Ok(tx)
+            },
+        }
     }
 
     pub(crate) fn purge_disconnected_servers(&self) {
