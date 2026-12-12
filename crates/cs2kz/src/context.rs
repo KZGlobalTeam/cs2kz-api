@@ -170,6 +170,15 @@ impl Context {
         }
     }
 
+    pub fn try_register_server_disconnect(&self, server_id: ServerId) -> bool {
+        self.0
+            .connected_servers
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&server_id)
+            .is_some()
+    }
+
     pub(crate) fn purge_disconnected_servers(&self) {
         self.0
             .connected_servers

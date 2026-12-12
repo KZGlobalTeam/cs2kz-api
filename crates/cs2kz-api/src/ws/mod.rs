@@ -40,6 +40,17 @@ struct State {
     conn_info_tx: watch::Sender<ConnectedServerInfo>,
 }
 
+struct DisconnectGuard<'a> {
+    cx: &'a Context,
+    server_id: ServerId,
+}
+
+impl Drop for DisconnectGuard<'_> {
+    fn drop(&mut self) {
+        self.cx.try_register_server_disconnect(self.server_id);
+    }
+}
+
 /// Handles a WebSocket connection from a CS2 server.
 ///
 /// CS2 servers are expected to send a "hello" message as their first message
@@ -70,6 +81,8 @@ where
             .await
             .map_err(io::Error::other);
     };
+
+    let _disconnect_guard = DisconnectGuard { cx: &cx, server_id: state.server_id };
 
     let mut heartbeat_interval = interval(HEARTBEAT_INTERVAL);
     heartbeat_interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
