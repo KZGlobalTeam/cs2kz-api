@@ -160,7 +160,15 @@ impl Context {
             .entry(server_id)
         {
             hash_map::Entry::Occupied(entry) => {
-                Err(ServerAlreadyConnected { rx: entry.get().clone() })
+                let rx = entry.into_mut();
+
+                if rx.is_closed() {
+                    let (tx, new_rx) = watch::channel(info);
+                    *rx = new_rx;
+                    Ok(tx)
+                } else {
+                    Err(ServerAlreadyConnected { rx: rx.clone() })
+                }
             },
             hash_map::Entry::Vacant(slot) => {
                 let (tx, rx) = watch::channel(info);
