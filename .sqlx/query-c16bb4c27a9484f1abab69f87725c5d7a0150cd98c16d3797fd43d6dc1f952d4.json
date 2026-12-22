@@ -1,6 +1,6 @@
 {
   "db_name": "MySQL",
-  "query": "SELECT\n           c.id AS `id: CourseId`,\n           c.name,\n           cf.nub_tier AS `nub_tier: Tier`,\n           cf.pro_tier AS `pro_tier: Tier`,\n           cf.state AS `state: CourseFilterState`\n         FROM Courses AS c\n         JOIN CourseFilters AS cf ON cf.course_id = c.id\n         JOIN Maps AS m ON m.id = c.map_id\n         WHERE c.name LIKE ?\n         AND cf.mode = ?\n         AND m.name LIKE COALESCE(?, m.name)",
+  "query": "SELECT\n           c.id AS `id: CourseId`,\n           c.name,\n           cf.nub_tier AS `nub_tier: Tier`,\n           cf.pro_tier AS `pro_tier: Tier`,\n           cf.state AS `state: CourseFilterState`\n         FROM Courses AS c\n         JOIN CourseFilters AS cf ON cf.course_id = c.id\n         JOIN Maps AS m ON m.id = c.map_id\n         WHERE c.name LIKE ?\n         AND cf.mode = ?\n         AND m.id = ?",
   "describe": {
     "columns": [
       {
@@ -60,5 +60,5 @@
       false
     ]
   },
-  "hash": "497a7d73897ea39a1ba81437f9a7a125a0c32c6fcb24422eca19e0cacf01d875"
+  "hash": "c16bb4c27a9484f1abab69f87725c5d7a0150cd98c16d3797fd43d6dc1f952d4"
 }

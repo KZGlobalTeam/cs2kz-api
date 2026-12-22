@@ -132,27 +132,17 @@ async fn cs2_server_auth(
             info!("server connected");
 
             let connection_fut = cx.track_future(async move |cx, shutdown_signal| {
-                let mut socket = socket;
-                let result = ws::handle_connection(cx, shutdown_signal, server_id, &mut socket)
+                ws::handle_connection(cx, shutdown_signal, socket, server_id)
                     .instrument(
                         tracing::debug_span!("cs2_server", %server_id, connection.id = %Ulid::new()),
                     )
-                    .await;
-
-                (socket, result)
+                    .await
             });
 
-            let (mut socket, Err(error)) = connection_fut.await else {
+            let Err(error) = connection_fut.await else {
                 info!("server disconnected");
                 return;
             };
-
-            if let Err(error) = socket
-                .send(axum::extract::ws::Message::Close(Some(ws::error_close_frame())))
-                .await
-            {
-                error!(%error, "failed to send close frame");
-            }
 
             let Some(source) = error
                 .source()
