@@ -22,6 +22,9 @@
 #[macro_use]
 extern crate derive_more;
 
+#[macro_use(pin_project)]
+extern crate pin_project;
+
 #[macro_use(trace, debug, info, info_span, warn, error)]
 extern crate tracing;
 

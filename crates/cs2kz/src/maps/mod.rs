@@ -288,7 +288,7 @@ pub async fn get_course_info_by_number(
 #[tracing::instrument(skip(cx), err(level = "debug"))]
 pub async fn get_course_info_by_name(
     cx: &Context,
-    map_name: &str,
+    map_id: MapId,
     course_name: &str,
     mode: Mode,
 ) -> Result<Option<CourseInfo>, GetMapsError> {
@@ -305,10 +305,10 @@ pub async fn get_course_info_by_name(
          JOIN Maps AS m ON m.id = c.map_id
          WHERE c.name LIKE ?
          AND cf.mode = ?
-         AND m.name LIKE COALESCE(?, m.name)",
+         AND m.id = ?",
         format!("%{course_name}%"),
         mode,
-        format!("%{map_name}%"),
+        map_id,
     )
     .fetch_optional(cx.database().as_ref())
     .await

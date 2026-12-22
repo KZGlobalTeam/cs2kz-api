@@ -100,7 +100,7 @@ version = "1.41.1"
 features = ["macros", "rt-multi-thread", "time", "net", "process", "tracing"]
 
 [workspace.dependencies.tokio-util]
-version = "0.7.12"
+version = "0.7.20"
 features = ["rt", "time", "codec"]
 
 [workspace.dependencies.sync_wrapper]
