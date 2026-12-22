@@ -128,7 +128,11 @@ where
             RawMessage::Text(text) => text.into(),
             RawMessage::Binary(bytes) => bytes,
             RawMessage::Ping(_) => {
-                trace!("received ping");
+                if server_id.into_inner().get() == 114 {
+                    info!("received ping");
+                } else {
+                    trace!("received ping");
+                }
                 heartbeat_interval.reset();
                 continue;
             },
