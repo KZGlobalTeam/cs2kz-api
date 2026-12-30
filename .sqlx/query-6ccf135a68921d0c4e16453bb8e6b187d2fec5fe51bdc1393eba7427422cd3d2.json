@@ -1,0 +1,12 @@
+{
+  "db_name": "MySQL",
+  "query": "UPDATE Servers\n         SET name = COALESCE(?, name),\n             host = COALESCE(?, host),\n             port = COALESCE(?, port),\n             is_private = COALESCE(?, is_private),\n             owner_id = COALESCE(?, owner_id)\n         WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "6ccf135a68921d0c4e16453bb8e6b187d2fec5fe51bdc1393eba7427422cd3d2"
+}

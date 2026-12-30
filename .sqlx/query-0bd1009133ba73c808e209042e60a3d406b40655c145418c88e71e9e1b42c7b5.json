@@ -1,6 +1,6 @@
 {
   "db_name": "MySQL",
-  "query": "SELECT\n                   s.id AS `id: ServerId`,\n                   s.name,\n                   s.host AS `host: ServerHost`,\n                   s.port,\n                   o.id AS `owner_id: UserId`,\n                   o.name AS owner_name,\n                   s.access_key AS `access_key: AccessKey`,\n                   s.approved_at,\n                   s.last_connected_at\n                 FROM Servers AS s\n                 JOIN Users AS o ON o.id = s.owner_id WHERE s.name LIKE ?",
+  "query": "SELECT\n                   s.id AS `id: ServerId`,\n                   s.name,\n                   s.host AS `host: ServerHost`,\n                   s.port,\n                   s.is_private AS `is_private: bool`,\n                   o.id AS `owner_id: UserId`,\n                   o.name AS owner_name,\n                   s.access_key AS `access_key: AccessKey`,\n                   s.approved_at,\n                   s.last_connected_at\n                 FROM Servers AS s\n                 JOIN Users AS o ON o.id = s.owner_id WHERE s.access_key IS NOT NULL\n         AND s.name LIKE COALESCE(?, s.name)\n         AND s.host = COALESCE(?, s.host)\n         AND (? OR (NOT s.is_private))\n         AND s.owner_id = COALESCE(?, s.owner_id)\n         LIMIT ?\n         OFFSET ?",
   "describe": {
     "columns": [
       {
@@ -41,6 +41,15 @@
       },
       {
         "ordinal": 4,
+        "name": "is_private: bool",
+        "type_info": {
+          "type": "Tiny",
+          "flags": "NOT_NULL",
+          "max_size": 1
+        }
+      },
+      {
+        "ordinal": 5,
         "name": "owner_id: UserId",
         "type_info": {
           "type": "LongLong",
@@ -49,7 +58,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "owner_name",
         "type_info": {
           "type": "VarString",
@@ -58,7 +67,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "access_key: AccessKey",
         "type_info": {
           "type": "String",
@@ -67,7 +76,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "approved_at",
         "type_info": {
           "type": "Timestamp",
@@ -76,7 +85,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "last_connected_at",
         "type_info": {
           "type": "Timestamp",
@@ -86,9 +95,10 @@
       }
     ],
     "parameters": {
-      "Right": 1
+      "Right": 6
     },
     "nullable": [
+      false,
       false,
       false,
       false,
@@ -100,5 +110,5 @@
       true
     ]
   },
-  "hash": "e30ed87486d94ef974b301d070e2599c8a81fe02e3b1422fd65af7c8257c30f2"
+  "hash": "0bd1009133ba73c808e209042e60a3d406b40655c145418c88e71e9e1b42c7b5"
 }
