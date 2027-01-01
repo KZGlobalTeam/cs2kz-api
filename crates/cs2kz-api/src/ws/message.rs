@@ -106,7 +106,7 @@ pub enum Incoming {
     PlayerLeave {
         id: PlayerId,
         name: String,
-        preferences: Preferences,
+        preferences: Option<Preferences>,
     },
 
     /// The server wants a player's preferences.

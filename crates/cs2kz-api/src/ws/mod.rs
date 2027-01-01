@@ -438,7 +438,7 @@ where
                 warn!(%id, "previously unknown player left the server as {}", name);
             }
 
-            if !cs2kz::players::on_leave(cx, id, name, preferences).await? {
+            if !cs2kz::players::on_leave(cx, id, name, preferences.as_ref()).await? {
                 warn!(%id, "updated non-existent player?");
             }
 

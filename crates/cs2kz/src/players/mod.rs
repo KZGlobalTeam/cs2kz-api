@@ -612,15 +612,15 @@ pub async fn on_leave(
     cx: &Context,
     player_id: PlayerId,
     name: &str,
-    preferences: &Preferences,
+    preferences: Option<&Preferences>,
 ) -> Result<bool, SetPlayerPreferencesError> {
     sqlx::query!(
         "UPDATE Players
          SET name = ?,
-             preferences = ?
+             preferences = COALESCE(?, preferences)
          WHERE id = ?",
         name,
-        SqlJson(preferences),
+        preferences.map(SqlJson),
         player_id,
     )
     .execute(cx.database().as_ref())

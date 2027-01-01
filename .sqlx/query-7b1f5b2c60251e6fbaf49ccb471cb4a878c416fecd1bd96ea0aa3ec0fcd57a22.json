@@ -1,0 +1,12 @@
+{
+  "db_name": "MySQL",
+  "query": "UPDATE Players\n         SET name = ?,\n             preferences = COALESCE(?, preferences)\n         WHERE id = ?",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 3
+    },
+    "nullable": []
+  },
+  "hash": "7b1f5b2c60251e6fbaf49ccb471cb4a878c416fecd1bd96ea0aa3ec0fcd57a22"
+}
