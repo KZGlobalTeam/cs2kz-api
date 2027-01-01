@@ -75,6 +75,10 @@ pub struct GetServersQuery {
     #[param(value_type = Option<crate::openapi::shims::ServerHost>)]
     host: Option<ServerHost>,
 
+    /// Whether to include private servers.
+    #[serde(default = "GetServersQuery::default_include_private")]
+    include_private: bool,
+
     /// Only include servers owned by this user.
     #[param(value_type = Option<crate::openapi::shims::SteamId64>)]
     owned_by: Option<UserId>,
@@ -86,6 +90,12 @@ pub struct GetServersQuery {
     #[serde(default)]
     #[param(value_type = crate::openapi::shims::Offset)]
     offset: Offset,
+}
+
+impl GetServersQuery {
+    fn default_include_private() -> bool {
+        true
+    }
 }
 
 #[derive(Debug, serde::Serialize, utoipa::ToSchema)]
@@ -187,6 +197,10 @@ pub struct NewServer {
     /// The server's connection port.
     port: u16,
 
+    /// Whether the server is a private server.
+    #[serde(default)]
+    is_private: bool,
+
     /// The ID of the user who owns this server.
     #[schema(value_type = crate::openapi::shims::SteamId64)]
     owner_id: UserId,
@@ -222,6 +236,9 @@ pub struct ServerUpdate {
     /// A new port.
     port: Option<u16>,
 
+    /// Whether the server is private.
+    is_private: Option<bool>,
+
     /// A new owner.
     #[schema(value_type = Option<crate::openapi::shims::SteamId64>)]
     owner_id: Option<UserId>,
@@ -245,9 +262,15 @@ pub struct ServerUpdate {
 )]
 async fn approve_server(
     State(cx): State<Context>,
-    Json(NewServer { name, host, port, owner_id }): Json<NewServer>,
+    Json(NewServer { name, host, port, is_private, owner_id }): Json<NewServer>,
 ) -> Result<Created<CreatedServer>, ErrorResponse> {
-    let server = cs2kz::servers::NewServer { name: &name, host: &host, port, owner_id };
+    let server = cs2kz::servers::NewServer {
+        name: &name,
+        host: &host,
+        port,
+        is_private,
+        owner_id,
+    };
 
     cs2kz::servers::approve(&cx, server)
         .await
@@ -276,11 +299,19 @@ async fn approve_server(
 )]
 async fn get_servers(
     State(cx): State<Context>,
-    Query(GetServersQuery { name, host, owned_by, limit, offset }): Query<GetServersQuery>,
+    Query(GetServersQuery {
+        name,
+        host,
+        include_private,
+        owned_by,
+        limit,
+        offset,
+    }): Query<GetServersQuery>,
 ) -> Result<Json<Paginated<Vec<Server>>>, ErrorResponse> {
     let params = cs2kz::servers::GetServersParams {
         name: name.as_deref(),
         host: host.as_ref(),
+        include_private,
         owned_by,
         limit,
         offset,
@@ -344,13 +375,14 @@ async fn get_server(
 async fn update_server(
     State(cx): State<Context>,
     Path(server_id): Path<ServerId>,
-    Json(ServerUpdate { name, host, port, owner_id }): Json<ServerUpdate>,
+    Json(ServerUpdate { name, host, port, is_private, owner_id }): Json<ServerUpdate>,
 ) -> Result<NoContent, ErrorResponse> {
     let update = cs2kz::servers::ServerUpdate {
         id: server_id,
         name: name.as_deref(),
         host: host.as_ref(),
         port,
+        is_private,
         owner_id,
     };
 

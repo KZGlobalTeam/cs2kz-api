@@ -1,6 +1,6 @@
 {
   "db_name": "MySQL",
-  "query": "SELECT\n                   s.id AS `id: ServerId`,\n                   s.name,\n                   s.host AS `host: ServerHost`,\n                   s.port,\n                   o.id AS `owner_id: UserId`,\n                   o.name AS owner_name,\n                   s.access_key AS `access_key: AccessKey`,\n                   s.approved_at,\n                   s.last_connected_at\n                 FROM Servers AS s\n                 JOIN Users AS o ON o.id = s.owner_id WHERE s.id = ?",
+  "query": "SELECT\n                   s.id AS `id: ServerId`,\n                   s.name,\n                   s.host AS `host: ServerHost`,\n                   s.port,\n                   s.is_private AS `is_private: bool`,\n                   o.id AS `owner_id: UserId`,\n                   o.name AS owner_name,\n                   s.access_key AS `access_key: AccessKey`,\n                   s.approved_at,\n                   s.last_connected_at\n                 FROM Servers AS s\n                 JOIN Users AS o ON o.id = s.owner_id WHERE s.id = ?",
   "describe": {
     "columns": [
       {
@@ -41,6 +41,15 @@
       },
       {
         "ordinal": 4,
+        "name": "is_private: bool",
+        "type_info": {
+          "type": "Tiny",
+          "flags": "NOT_NULL",
+          "max_size": 1
+        }
+      },
+      {
+        "ordinal": 5,
         "name": "owner_id: UserId",
         "type_info": {
           "type": "LongLong",
@@ -49,7 +58,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "owner_name",
         "type_info": {
           "type": "VarString",
@@ -58,7 +67,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "access_key: AccessKey",
         "type_info": {
           "type": "String",
@@ -67,7 +76,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "approved_at",
         "type_info": {
           "type": "Timestamp",
@@ -76,7 +85,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "last_connected_at",
         "type_info": {
           "type": "Timestamp",
@@ -95,10 +104,11 @@
       false,
       false,
       false,
+      false,
       true,
       false,
       true
     ]
   },
-  "hash": "8f4ca72cdb2dd179eb306a8961b2be37a3b1ed93da459e18f2ee29013ea0f1eb"
+  "hash": "bd855596972250edec2ecf1f7a8f2f0b1a8318116fad42362d8f1958f8091181"
 }

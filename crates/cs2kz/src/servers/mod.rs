@@ -36,6 +36,7 @@ pub struct Server {
     pub name: String,
     pub host: ServerHost,
     pub port: u16,
+    pub is_private: bool,
     pub owner: UserInfo,
     pub access_key: Option<AccessKey>,
     pub approved_at: Timestamp,
@@ -67,6 +68,7 @@ pub struct ConnectedServerCurrentMapInfo {
 pub struct GetServersParams<'a> {
     pub name: Option<&'a str>,
     pub host: Option<&'a ServerHost>,
+    pub include_private: bool,
     pub owned_by: Option<UserId>,
     pub limit: Limit<1000, 250>,
     pub offset: Offset,
@@ -77,6 +79,7 @@ pub struct NewServer<'a> {
     pub name: &'a str,
     pub host: &'a ServerHost,
     pub port: u16,
+    pub is_private: bool,
     pub owner_id: UserId,
 }
 
@@ -86,6 +89,7 @@ pub struct ServerUpdate<'a> {
     pub name: Option<&'a str>,
     pub host: Option<&'a ServerHost>,
     pub port: Option<u16>,
+    pub is_private: Option<bool>,
     pub owner_id: Option<UserId>,
 }
 
@@ -144,18 +148,27 @@ pub struct UpdateAccessKeyError(database::Error);
 #[tracing::instrument(skip(cx), ret(level = "debug"), err(level = "debug"))]
 pub async fn get(
     cx: &Context,
-    GetServersParams { name, host, owned_by, limit, offset }: GetServersParams<'_>,
+    GetServersParams {
+        name,
+        host,
+        include_private,
+        owned_by,
+        limit,
+        offset,
+    }: GetServersParams<'_>,
 ) -> Result<Paginated<impl Stream<Item = Result<Server, GetServersError>>>, GetServersError> {
     let total = database::count!(cx.database().as_ref(), "Servers").await?;
     let servers = self::macros::select!(
         "WHERE s.access_key IS NOT NULL
          AND s.name LIKE COALESCE(?, s.name)
          AND s.host = COALESCE(?, s.host)
+         AND (? OR (NOT s.is_private))
          AND s.owner_id = COALESCE(?, s.owner_id)
          LIMIT ?
          OFFSET ?",
         name.map(|name| format!("%{name}%")),
         host,
+        include_private,
         owned_by,
         limit.value(),
         offset.value()
@@ -219,16 +232,17 @@ pub async fn get_by_name(
 #[tracing::instrument(skip(cx), ret(level = "debug"), err(level = "debug"))]
 pub async fn approve(
     cx: &Context,
-    NewServer { name, host, port, owner_id }: NewServer<'_>,
+    NewServer { name, host, port, is_private, owner_id }: NewServer<'_>,
 ) -> Result<(ServerId, AccessKey), ApproveServerError> {
     let access_key = AccessKey::new();
     let server_id = sqlx::query!(
-        "INSERT INTO Servers (name, host, port, owner_id, access_key)
-         VALUES (?, ?, ?, ?, ?)
+        "INSERT INTO Servers (name, host, port, is_private, owner_id, access_key)
+         VALUES (?, ?, ?, ?, ?, ?)
          RETURNING id",
         name,
         host,
         port,
+        is_private,
         owner_id,
         access_key,
     )
@@ -267,18 +281,20 @@ pub async fn set_access_key(
 #[tracing::instrument(skip(cx), ret(level = "debug"), err(level = "debug"))]
 pub async fn update(
     cx: &Context,
-    ServerUpdate { id, name, host, port, owner_id }: ServerUpdate<'_>,
+    ServerUpdate { id, name, host, port, is_private, owner_id }: ServerUpdate<'_>,
 ) -> Result<bool, UpdateServerError> {
     sqlx::query!(
         "UPDATE Servers
          SET name = COALESCE(?, name),
              host = COALESCE(?, host),
              port = COALESCE(?, port),
+             is_private = COALESCE(?, is_private),
              owner_id = COALESCE(?, owner_id)
          WHERE id = ?",
         name,
         host,
         port,
+        is_private,
         owner_id,
         id,
     )
@@ -323,6 +339,7 @@ mod macros {
                    s.name,
                    s.host AS `host: ServerHost`,
                    s.port,
+                   s.is_private AS `is_private: bool`,
                    o.id AS `owner_id: UserId`,
                    o.name AS owner_name,
                    s.access_key AS `access_key: AccessKey`,
@@ -342,6 +359,7 @@ mod macros {
                 name: $row.name,
                 host: $row.host,
                 port: $row.port,
+                is_private: $row.is_private,
                 owner: UserInfo { id: $row.owner_id, name: $row.owner_name },
                 access_key: $row.access_key,
                 approved_at: $row.approved_at.into(),

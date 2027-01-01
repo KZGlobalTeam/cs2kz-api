@@ -264,7 +264,14 @@ async fn create_servers(
         );
         let host = Faker.fake::<ServerHost>();
         let port = Faker.fake::<u16>();
-        let server = NewServer { name: &name, host: &host, port, owner_id };
+        let is_private = Faker.fake::<bool>();
+        let server = NewServer {
+            name: &name,
+            host: &host,
+            port,
+            is_private,
+            owner_id,
+        };
 
         match servers::approve(cx, server).await {
             Ok((id, access_key)) => info!(%id, %access_key, "created server"),

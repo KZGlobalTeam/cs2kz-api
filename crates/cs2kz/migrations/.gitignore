@@ -13,3 +13,4 @@
 !0006_add_replay_upload_keys.up.sql
 !0007_add_leaderboard_indexes.down.sql
 !0007_add_leaderboard_indexes.up.sql
+!0008_add_servers_is_private.sql

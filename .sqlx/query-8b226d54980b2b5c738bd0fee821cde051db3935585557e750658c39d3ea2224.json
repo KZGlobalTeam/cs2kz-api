@@ -1,0 +1,12 @@
+{
+  "db_name": "MySQL",
+  "query": "INSERT INTO Servers (name, host, port, is_private, owner_id, access_key)\n         VALUES (?, ?, ?, ?, ?, ?)\n         RETURNING id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Right": 6
+    },
+    "nullable": []
+  },
+  "hash": "8b226d54980b2b5c738bd0fee821cde051db3935585557e750658c39d3ea2224"
+}
